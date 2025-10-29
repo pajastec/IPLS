@@ -1,4 +1,3 @@
-
 import { Layer, Machine, Connections } from '../types';
 
 export const generateInitialLayers = (): Layer[] => {
@@ -17,7 +16,6 @@ export const generateInitialLayers = (): Layer[] => {
         name: `${layerName}${j + 1}`,
         layerId: layerId,
         index: j,
-        selectionWeight: 1, // Default to equal weight
         scrapProbability: 0,
       });
     }
@@ -38,7 +36,11 @@ export const generateInitialConnections = (layers: Layer[]): Connections => {
         const currentLayer = layers[i];
         const nextLayer = layers[i+1];
         for (const fromMachine of currentLayer.machines) {
-            connections[fromMachine.id] = nextLayer.machines.map(toMachine => toMachine.id);
+            const toConnections: { [toId: string]: { weight: number, scrapProbability: number } } = {};
+            for (const toMachine of nextLayer.machines) {
+                toConnections[toMachine.id] = { weight: 1, scrapProbability: 0 };
+            }
+            connections[fromMachine.id] = toConnections;
         }
     }
 

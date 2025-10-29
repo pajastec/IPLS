@@ -24,7 +24,8 @@ export const SimulationResults: React.FC<SimulationResultsProps> = ({ layers, re
       const machineIdsInPath = Object.values(result.path);
 
       // Increment allCount for every machine in the product's path
-      machineIdsInPath.forEach(machineId => {
+      // Fix: Explicitly type `machineId` as a string to allow its use as an index key.
+      machineIdsInPath.forEach((machineId: string) => {
         if (stats[machineId]) {
           stats[machineId].allCount++;
         }
@@ -32,7 +33,8 @@ export const SimulationResults: React.FC<SimulationResultsProps> = ({ layers, re
 
       // If the product is scrap, increment scrapCount for EVERY machine in its path
       if (result.isScrap) {
-          machineIdsInPath.forEach(machineId => {
+          // Fix: Explicitly type `machineId` as a string to allow its use as an index key.
+          machineIdsInPath.forEach((machineId: string) => {
               if (stats[machineId]) {
                   stats[machineId].scrapCount++;
               }

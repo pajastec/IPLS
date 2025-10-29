@@ -1,9 +1,13 @@
+export interface ConnectionProperties {
+  weight: number;
+  scrapProbability: number;
+}
+
 export interface Machine {
   id: string; // Stable, unique identifier, e.g., "machine_0_0"
   name: string; // User-editable display name, e.g., "A1"
   layerId: string; // Stable layer id, e.g., "layer_0"
   index: number; // e.g., 0 for A1, 2 for A3
-  selectionWeight: number;
   scrapProbability: number;
 }
 
@@ -21,7 +25,7 @@ export interface SimulationResult {
   productId: number;
   path: SimulationPath;
   isScrap: boolean;
-  scrapReasons: string[]; // array of machine IDs, e.g., ["machine_1_2", "machine_4_0"]
+  scrapReasons: string[]; // array of machine IDs or connection IDs, e.g., ["machine_1_2", "path:machine_0_0>machine_1_2"]
 }
 
 export interface AnimatedPath {
@@ -37,7 +41,9 @@ export interface MachineStats {
 }
 
 export interface Connections {
-  [fromMachineId: string]: string[]; // from "machine_0_0" to ["machine_1_0", "machine_1_1"]
+  [fromMachineId: string]: {
+    [toMachineId: string]: ConnectionProperties;
+  };
 }
 
 export interface NegativeConstraint {

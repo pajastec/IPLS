@@ -77,6 +77,10 @@ interface ControlPanelProps {
   onSeedChange: (seed: number) => void;
   boxHeights: { [key: string]: number };
   onBoxHeightChange: (layerId: string, newHeight: number) => void;
+  simulationResultsCount: number;
+  productIdToAnimate: string;
+  onProductIdToAnimateChange: (id: string) => void;
+  onAnimateProductById: (id: string) => void;
 }
 
 export const ControlPanel: React.FC<ControlPanelProps> = ({ 
@@ -95,7 +99,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   seed,
   onSeedChange,
   boxHeights,
-  onBoxHeightChange
+  onBoxHeightChange,
+  simulationResultsCount,
+  productIdToAnimate,
+  onProductIdToAnimateChange,
+  onAnimateProductById
 }) => {
 
   const handleMachineCountChange = useCallback((layerIndex: number, newCount: number) => {
@@ -110,7 +118,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           name: `${layer.name}${i + 1}`,
           layerId: layer.id,
           index: i,
-          selectionWeight: 1,
           scrapProbability: 0
         });
       }
@@ -150,7 +157,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         name: `${newLayerName}1`,
         layerId: newLayerId,
         index: 0,
-        selectionWeight: 1,
         scrapProbability: 0,
       }]
     });
@@ -192,9 +198,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </div>
             
             <ResizableBox 
-                height={boxHeights[layer.id] || 192} 
+                height={boxHeights[layer.id] || 150} 
                 onHeightChange={(newHeight) => onBoxHeightChange(layer.id, newHeight)}
-                minHeight={100}
+                minHeight={80}
             >
                 <div className="space-y-3 overflow-y-auto pr-1 h-full">
                   {layer.machines.map((machine, machineIndex) => (
@@ -203,23 +209,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                         <EditableName id={machine.id} initialName={machine.name} onRename={onRename} />
                       </div>
                       <div>
-                        <label className="text-xs text-gray-400">Weight</label>
-                        <div className="flex items-center gap-2">
-                          <input type="range" min="0.01" max="10" step="0.01" value={machine.selectionWeight}
-                            onChange={(e) => handleMachinePropChange(layerIndex, machineIndex, 'selectionWeight', parseFloat(e.target.value))}
-                            className="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer" />
-                          <input type="number" min="0.01" max="10" step="0.1" value={machine.selectionWeight}
-                            onChange={(e) => handleMachinePropChange(layerIndex, machineIndex, 'selectionWeight', parseFloat(e.target.value))}
-                            className="w-20 bg-gray-900 border border-gray-600 rounded-md py-1 px-2 text-white text-sm" />
-                        </div>
-                      </div>
-                      <div>
                         <label className="text-xs text-gray-400">Scrap Probability</label>
                         <div className="flex items-center gap-2">
                           <input type="range" min="0" max="1" step="0.001" value={machine.scrapProbability}
                             onChange={(e) => handleMachinePropChange(layerIndex, machineIndex, 'scrapProbability', parseFloat(e.target.value))}
                             className="flex-shrink h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer accent-red-500" />
-                          <div className="relative flex-grow">
+                          <div className="relative w-24">
                             <input type="number" min="0" max="100" step="0.1" 
                               value={(machine.scrapProbability * 100).toFixed(1)}
                               onChange={(e) => handleMachinePropChange(layerIndex, machineIndex, 'scrapProbability', parseFloat(e.target.value) / 100)}
@@ -289,8 +284,30 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </button>
             <button onClick={runAnimatedSimulation} disabled={isSimulating}
               className="w-full flex items-center justify-center px-4 py-2 border border-cyan-500 text-sm font-medium rounded-md text-cyan-400 hover:bg-cyan-500 hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-500 disabled:opacity-50 transition-colors">
-              Animate One Product
+              Animate Random Product
             </button>
+            {simulationResultsCount > 0 && (
+              <div className="flex items-end gap-2 pt-2 border-t border-gray-700/50">
+                <div className="flex-grow">
+                  <label htmlFor="productIdAnimate" className="block text-sm font-medium text-gray-300">Product ID</label>
+                  <input
+                    type="number"
+                    id="productIdAnimate"
+                    value={productIdToAnimate}
+                    onChange={(e) => onProductIdToAnimateChange(e.target.value)}
+                    min="1"
+                    max={productCount}
+                    className="mt-1 block w-full bg-gray-900 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm"
+                  />
+                </div>
+                <button
+                  onClick={() => onAnimateProductById(productIdToAnimate)}
+                  disabled={isSimulating || !productIdToAnimate}
+                  className="px-4 py-2 border border-cyan-500 text-sm font-medium rounded-md text-cyan-400 hover:bg-cyan-500 hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-500 disabled:opacity-50 transition-colors h-[42px]">
+                  Animate
+                </button>
+              </div>
+            )}
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { ControlPanel } from './components/ControlPanel';
 import { VisualizationPanel } from './components/VisualizationPanel';
 import { SimulationResults } from './components/SimulationResults';
 import { RawResultsTable } from './components/RawResultsTable';
-import { Layer, SimulationResult, AnimatedPath, Connections, NegativeConstraint } from './types';
+import { Layer, SimulationResult, AnimatedPath, Connections, NegativeConstraint, ConnectionProperties } from './types';
 import { runBulkSimulation } from './utils/simulation';
 import { generateInitialLayers, generateInitialConnections } from './utils/initialData';
 import { Save, FolderOpen } from 'lucide-react';
@@ -23,6 +23,7 @@ const App: React.FC = () => {
   const [productCount, setProductCount] = useState<number>(10000);
   const [seed, setSeed] = useState<number>(() => Math.floor(Math.random() * 1000000));
   const [boxHeights, setBoxHeights] = useState<{ [key: string]: number }>({});
+  const [productIdToAnimate, setProductIdToAnimate] = useState<string>('1');
 
 
   useEffect(() => {
@@ -59,6 +60,24 @@ const App: React.FC = () => {
       setIsSimulating(false);
     }, 50);
   }, [layers, connections, constraints]);
+
+  const handleAnimateProductById = useCallback((idToAnimate: string) => {
+    const productId = parseInt(idToAnimate, 10);
+    if (isNaN(productId)) {
+        alert('Please enter a valid Product ID.');
+        return;
+    }
+    if (simulationResults.length === 0) {
+        return; // Should not happen as UI is hidden, but good practice
+    }
+
+    const result = simulationResults.find(r => r.productId === productId);
+    if (result) {
+        setAnimatedPath({ path: result.path, isScrap: result.isScrap, step: 0 });
+    } else {
+        alert(`Product with ID ${productId} not found in the current simulation results.`);
+    }
+  }, [simulationResults]);
   
   const handleLayersChange = useCallback((newLayers: Layer[]) => {
     setLayers(newLayers);
@@ -66,16 +85,23 @@ const App: React.FC = () => {
     const allMachineIds = new Set(newLayers.flatMap(l => l.machines.map(m => m.id)));
 
     setConnections(prevConnections => {
-        const newConnections: Connections = {};
-        for (const fromId in prevConnections) {
-            if (allMachineIds.has(fromId)) {
-                const validTos = prevConnections[fromId].filter(toId => allMachineIds.has(toId));
-                if (validTos.length > 0) {
-                    newConnections[fromId] = validTos;
-                }
+      const newConnections: Connections = {};
+      // Filter connections FROM deleted machines
+      for (const fromId in prevConnections) {
+        if (allMachineIds.has(fromId)) {
+          const validTos: { [toId: string]: ConnectionProperties } = {};
+          // Filter connections TO deleted machines
+          for (const toId in prevConnections[fromId]) {
+            if (allMachineIds.has(toId)) {
+              validTos[toId] = prevConnections[fromId][toId];
             }
+          }
+          if (Object.keys(validTos).length > 0) {
+            newConnections[fromId] = validTos;
+          }
         }
-        return newConnections;
+      }
+      return newConnections;
     });
 
     setConstraints(prevConstraints => 
@@ -87,23 +113,32 @@ const App: React.FC = () => {
   }, []);
 
   const handleConnectionToggle = useCallback((fromId: string, toId: string) => {
-    setConnections(prevConnections => {
-        const newConnections = { ...prevConnections };
-        const fromConnections = newConnections[fromId] ? [...newConnections[fromId]] : [];
-        const connectionIndex = fromConnections.indexOf(toId);
+    setConnections(prev => {
+        const newConnections = JSON.parse(JSON.stringify(prev));
+        const fromConnections = newConnections[fromId] || {};
 
-        if (connectionIndex > -1) {
-            fromConnections.splice(connectionIndex, 1);
+        if (fromConnections[toId]) {
+            delete fromConnections[toId];
         } else {
-            fromConnections.push(toId);
+            fromConnections[toId] = { weight: 1, scrapProbability: 0 };
         }
 
-        if (fromConnections.length > 0) {
+        if (Object.keys(fromConnections).length > 0) {
             newConnections[fromId] = fromConnections;
         } else {
             delete newConnections[fromId];
         }
         
+        return newConnections;
+    });
+  }, []);
+  
+  const handleConnectionUpdate = useCallback((fromId: string, toId: string, props: Partial<ConnectionProperties>) => {
+    setConnections(prev => {
+        const newConnections = JSON.parse(JSON.stringify(prev));
+        if (newConnections[fromId] && newConnections[fromId][toId]) {
+            newConnections[fromId][toId] = { ...newConnections[fromId][toId], ...props };
+        }
         return newConnections;
     });
   }, []);
@@ -331,6 +366,10 @@ const App: React.FC = () => {
               onSeedChange={setSeed}
               boxHeights={boxHeights}
               onBoxHeightChange={handleBoxHeightChange}
+              simulationResultsCount={simulationResults.length}
+              productIdToAnimate={productIdToAnimate}
+              onProductIdToAnimateChange={setProductIdToAnimate}
+              onAnimateProductById={handleAnimateProductById}
             />
         </div>
 
@@ -348,6 +387,7 @@ const App: React.FC = () => {
               connections={connections}
               constraints={constraints}
               onConnectionToggle={handleConnectionToggle}
+              onConnectionUpdate={handleConnectionUpdate}
               onConstraintToggle={handleConstraintToggle}
             />
           </div>

@@ -1,4 +1,4 @@
-import { Layer, SimulationResult, SimulationPath, Connections, Machine, NegativeConstraint } from '../types';
+import { Layer, SimulationResult, SimulationPath, Connections, Machine, NegativeConstraint, ConnectionProperties } from '../types';
 
 /**
  * Creates a seeded pseudo-random number generator.
@@ -46,9 +46,10 @@ export const runSingleSimulation = (layers: Layer[], connections: Connections, c
     return { productId, path, isScrap, scrapReasons };
   }
 
-  // Start with a random machine in the first layer
+  // Start with a random machine in the first layer - first layer doesn't have incoming connection weights.
+  // We can simulate this by assuming equal weight for all starting machines.
   const firstLayer = layers[0];
-  const firstLayerWeights = firstLayer.machines.map(m => m.selectionWeight);
+  const firstLayerWeights = firstLayer.machines.map(() => 1);
   let currentMachine = firstLayer.machines[chooseWeightedIndex(firstLayerWeights, prng)];
 
   path[currentMachine.layerId] = currentMachine.id;
@@ -60,8 +61,8 @@ export const runSingleSimulation = (layers: Layer[], connections: Connections, c
 
   // Traverse the graph
   while (true) {
-    const possibleNextIds = connections[currentMachine.id];
-    if (!possibleNextIds || possibleNextIds.length === 0) {
+    const possibleNextConnections = connections[currentMachine.id];
+    if (!possibleNextConnections || Object.keys(possibleNextConnections).length === 0) {
       break; // End of the path
     }
 
@@ -73,27 +74,36 @@ export const runSingleSimulation = (layers: Layer[], connections: Connections, c
       }
     });
     
-    const allowedNextIds = possibleNextIds.filter(id => !forbiddenIdsForThisPath.has(id));
+    const allowedNextEntries = Object.entries(possibleNextConnections)
+        .filter(([toId, _]) => !forbiddenIdsForThisPath.has(toId));
 
-    if (allowedNextIds.length === 0) {
+    if (allowedNextEntries.length === 0) {
         break; // No valid path forward due to constraints or connections
     }
     
-    const possibleNextMachines = allowedNextIds
-        .map(id => findMachineById(id, layers))
-        .filter((m): m is Machine => m !== undefined);
+    const allowedNextTargets = allowedNextEntries.map(([toId, props]) => ({ toId, props }));
+    const connectionWeights = allowedNextTargets.map(t => t.props.weight);
+    
+    const chosenIndex = chooseWeightedIndex(connectionWeights, prng);
+    const chosenTarget = allowedNextTargets[chosenIndex];
+    const nextMachine = findMachineById(chosenTarget.toId, layers);
 
-    if (possibleNextMachines.length === 0) {
-        break; // No valid next machines found
+    if (!nextMachine) {
+        break; // Should not happen if data is consistent
     }
 
-    const nextMachineWeights = possibleNextMachines.map(m => m.selectionWeight);
-    const chosenNextMachine = possibleNextMachines[chooseWeightedIndex(nextMachineWeights, prng)];
+    // Check for scrap on the connection/path
+    if (prng() < chosenTarget.props.scrapProbability) {
+        isScrap = true;
+        scrapReasons.push(`path:${currentMachine.id}>${chosenTarget.toId}`);
+    }
     
-    currentMachine = chosenNextMachine;
+    currentMachine = nextMachine;
 
     path[currentMachine.layerId] = currentMachine.id;
     pathArray.push(currentMachine.id);
+    
+    // Check for scrap at the machine
     if (prng() < currentMachine.scrapProbability) {
       isScrap = true;
       scrapReasons.push(currentMachine.id);

@@ -1,0 +1,5 @@
+{
+  "name": "Production Line Simulator",
+  "description": "An interactive application to simulate machines and conveyor belt production. Users can define layers of machines, set probabilities for product paths and defects, and run simulations to analyze the output. The results can be visualized and exported to CSV.",
+  "requestFramePermissions": []
+}
